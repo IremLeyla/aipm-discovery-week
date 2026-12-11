@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+.rumdl_cache/
+.claude/
+.idea/
+.vscode/
+*.drawio
+*.psd

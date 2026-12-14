@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MetaboFit research prototype</title>
+<meta name="claude:search" content="A clickable mobile app prototype for a lifestyle-support coach: answer safety questions, set up a profile, get a weekly meal and movement plan, see why each meal was suggested with a source, swap or exclude foods, share a shopping list and prepare questions for a check-up. Shown inside an iPhone or Android phone frame with a bottom tab bar and facilitator controls for user testing. All AI responses are simulated with fictional sample data.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8eeea,#0d1613);--ink:light-dark(#14201c,#e6efe9);--mute:light-dark(#4b5a54,#a9b8b1);--line:light-dark(#c9d4ce,#2a3832);--panel:light-dark(#ffffff,#16221e);
+--a-bg:#fbfaf6;--a-ink:#17201d;--a-mute:#56625d;--a-line:#dfe3dd;--pri:#0f6b57;--pri-ink:#ffffff;--pri-soft:#e3f1ec;--acc:#e9a23b;--acc-soft:#fdf2df;--bad:#b3261e;--bad-soft:#fbe9e7;--card:#ffffff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* Studio (facilitator area) */
+.studio{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.studio h1{margin:0;font-size:28px;line-height:1.1;font-weight:700}
+.studio p{margin:4px 0 0;color:var(--mute);font-size:14px;max-width:60ch}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:8px 14px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctrl{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
+.ctrl[aria-pressed=true]{background:var(--acc);color:#1b1305;border-color:var(--acc)}
+.ctrl select{border:0;background:none;padding:0}
+.hint{width:100%;font-size:13px;color:var(--mute);margin:0}
+.stage{display:grid;place-items:center;padding:12px 16px 40px}
+@media (min-width:980px){body{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);max-width:1240px;margin:0 auto;min-height:100vh}.studio{flex-direction:column;align-items:stretch;justify-content:center;padding:24px 16px}.ctrls{flex-direction:column;align-items:stretch}.seg button{flex:1}.stage{padding:16px}}
+h1:focus{outline:none}
+.more{display:none;position:fixed;top:8px;right:8px;z-index:30;width:36px;height:36px;border-radius:50%;border:1px solid var(--a-line);background:#ffffffcc;color:#17201d;font-size:18px;cursor:pointer}
+
+/* Phone frame */
+.phone{position:relative;width:390px;height:min(812px,calc(100vh - 32px));background:var(--a-bg);color:var(--a-ink);border:12px solid #111;border-radius:54px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 60px -20px #0006}
+.phone.ios{font-family:-apple-system,"SF Pro Text",system-ui,sans-serif}
+.phone.android{border-radius:34px;border-width:10px;font-family:Roboto,"Noto Sans",system-ui,sans-serif}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;font-weight:600}
+.ios .status::after{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:110px;height:30px;background:#111;border-radius:20px}
+.android .status{height:34px;padding:0 20px;font-weight:500;font-size:13px}
+.android .status::after{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#111;border-radius:50%}
+.badge{flex:none;font-size:12px;text-align:center;background:var(--acc-soft);color:#5b3a05;padding:4px 8px;border-bottom:1px solid #f1dcb4}
+.bar{flex:none;display:flex;align-items:center;gap:6px;padding:6px 8px;min-height:52px;border-bottom:1px solid var(--a-line);background:var(--a-bg)}
+.bar h2{margin:0;font-size:17px;font-weight:600;flex:1}
+.bar .bl,.bar .br{flex:0 0 84px;display:flex;align-items:center}
+.bar .br{justify-content:flex-end}
+.ios .bar h2{text-align:center}
+.android .bar{min-height:56px;box-shadow:0 1px 3px #0001}
+.android .bar h2{font-size:20px;font-weight:500;padding-left:8px}
+.android .bar .bl{flex:0 0 auto}.android .bar .bl:empty{display:none}.android .bar .br{flex:0 0 auto}
+.back{border:0;background:none;color:var(--pri);min-width:44px;min-height:44px;cursor:pointer;font-size:16px;padding:0 4px;text-align:left}
+.baract{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:var(--pri);font-weight:600;font-size:15px;min-height:44px;min-width:44px;padding:0 8px;cursor:pointer;border-radius:12px}
+.baract svg,.swapb svg,.tabbar svg,.lnk svg{width:20px;height:20px;flex:none}
+/* Bottom tab bar */
+.tabbar{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--a-line);background:var(--a-bg);padding:4px 6px 2px}
+.tabbar[hidden]{display:none}
+.tabbar button{border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;font-size:12px;color:var(--a-mute);cursor:pointer;border-radius:14px;padding:4px 0}
+.tabbar button[aria-current=page]{color:var(--pri);font-weight:700}
+.android .tabbar{padding:6px 6px 4px}
+.android .tabbar button svg{padding:2px 14px;box-sizing:content-box;border-radius:999px}
+.android .tabbar button[aria-current=page] svg{background:var(--pri-soft)}
+.screen{flex:1;overflow-y:auto;padding:16px;scroll-behavior:smooth}
+.appfoot{flex:none;font-size:12px;text-align:center;color:var(--a-mute);padding:6px 10px;border-top:1px solid var(--a-line)}
+.ios .appfoot{padding-bottom:22px;position:relative}
+.ios .appfoot::after{content:"";position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:130px;height:5px;border-radius:3px;background:#111}
+.android .appfoot{padding-bottom:16px;position:relative}
+.android .appfoot::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:100px;height:4px;border-radius:2px;background:#555}
+
+/* App content */
+.screen h1{font-size:26px;line-height:1.15;margin:4px 0 8px}
+.android .screen h1{font-weight:500}
+.screen h3{font-size:16px;margin:18px 0 8px}
+.lead{color:var(--a-mute);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--a-line);border-radius:16px;padding:14px;margin:0 0 12px}
+.android .card{border-radius:12px;border:0;box-shadow:0 1px 3px #0002}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two h4{margin:0 0 4px;font-size:14px}
+.two ul{margin:0;padding-left:18px;font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:14px;min-height:50px;padding:12px;background:var(--pri);color:var(--pri-ink);font-weight:600;cursor:pointer;margin-top:10px}
+.android .btn{border-radius:999px}
+.btn.ghost{background:var(--pri-soft);color:var(--pri)}
+.btn.warn{background:var(--bad);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend,.lbl{font-weight:600;font-size:15px;margin-bottom:6px;display:block}
+.sub{font-weight:400;color:var(--a-mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 14px;border:1px solid var(--a-line);border-radius:999px;background:var(--card);font-size:15px}
+.chip input:checked+span{background:var(--pri);color:#fff;border-color:var(--pri)}
+.chip input:checked+span::before{content:"✓"}
+.chip input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.field{margin:0 0 14px}
+.field input,.field select{width:100%;min-height:46px;border:1px solid var(--a-line);border-radius:12px;padding:10px 12px;background:var(--card);font-size:16px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.err{color:var(--bad);font-size:14px;margin:6px 0 0;display:flex;gap:6px}
+.err::before{content:"⚠"}
+.yn{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--a-line)}
+.qcard{background:var(--card);border:1px solid var(--a-line);border-radius:18px;padding:2px 14px;margin:0 0 8px}
+.android .qcard{border:0;border-radius:12px;box-shadow:0 1px 3px #0002}
+.qcard .yn:last-child{border-bottom:0}
+.yn p{margin:0;font-size:15px;line-height:1.4}
+.sec{font-size:13px!important;text-transform:uppercase;letter-spacing:.06em;color:var(--a-mute);margin:22px 0 10px!important;font-weight:700}
+.sec:first-child{margin-top:4px!important}
+details.body{border:1px solid var(--a-line);border-radius:14px;background:var(--card);margin:0 0 16px}
+details.body summary{min-height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;cursor:pointer;font-weight:600;font-size:15px;list-style:none}
+details.body summary::-webkit-details-marker{display:none}
+details.body summary::after{content:"+";margin-left:auto;font-size:20px;color:var(--a-mute)}
+details.body[open] summary::after{content:"–"}
+details.body summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:14px}
+details.body .in{padding:0 14px 4px}
+.hintline{font-size:13px;color:var(--a-mute);margin:6px 0 0}
+.yn .chips{flex:none;gap:6px}
+.yn .chip span{min-width:56px;justify-content:center;padding:8px 10px}
+.load{display:grid;gap:12px;margin-top:30px}
+.load p{margin:0;display:flex;gap:10px;align-items:center;color:var(--a-mute)}
+.load p.done{color:var(--a-ink)}
+.load p.done::before{content:"✓";color:var(--pri);font-weight:700}
+.load p.now::before{content:"";width:14px;height:14px;border:2px solid var(--pri);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.load p.now::before{animation:none}.screen{scroll-behavior:auto}}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 16px}
+.tabs button{position:relative;min-height:52px;border:1px solid var(--a-line);background:var(--card);border-radius:14px;cursor:pointer;font-size:14px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+.tabs button small{font-size:10px;font-weight:700;letter-spacing:.02em}
+.tabs button[aria-selected=true]{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:600}
+.tabs button.chg::after{content:"✎";position:absolute;top:1px;right:4px;font-size:10px}
+.dayhead{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin:0 0 10px}
+.dayhead h1{margin:0!important}
+.eyebrow{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--pri);margin:0 0 2px}
+.daysum{font-size:13px;color:var(--a-mute);text-align:right;margin:0 0 4px}
+.item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--a-line)}
+.item:last-child{border-bottom:0}
+.item .k{display:block;font-size:13px;color:var(--a-mute)}
+.item .n{flex:1;border:0;background:none;text-align:left;padding:4px 0;cursor:pointer;min-height:44px;font-size:15px;line-height:1.35}
+.item .n .t{display:block;font-weight:600}
+.meals{padding:4px 14px}
+.swapb{flex:none;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--pri);border-radius:999px;min-height:44px;padding:0 12px 0 10px;font-size:14px;font-weight:600;cursor:pointer}
+.movecard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;font-size:15px;color:inherit}
+.movecard .ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--pri-soft);color:var(--pri);display:grid;place-items:center}
+.movecard .ic svg{width:22px;height:22px}
+.movecard .t{display:block;font-weight:600}
+.chev{margin-left:auto;color:var(--a-mute);font-size:22px;flex:none}
+.lnk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--a-line);background:var(--card);color:var(--a-ink);border-radius:16px;padding:12px 14px;margin:0 0 12px;cursor:pointer;font-size:15px;min-height:56px}
+.lnk .ic{flex:none;color:var(--pri)}
+.lnk small{display:block;color:var(--a-mute);font-size:13px}
+.dock{position:sticky;bottom:-16px;margin:16px -16px -16px;padding:12px 16px 16px;background:linear-gradient(to bottom,#fbfaf600,var(--a-bg) 30%)}
+.dock .btn{margin:0}
+.jump{border:0;background:var(--pri-soft);color:var(--pri);border-radius:999px;padding:4px 12px;min-height:32px;font-size:13px;font-weight:600;cursor:pointer}
+.src{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--a-line);border-radius:12px;padding:10px 12px;text-decoration:none;color:var(--a-ink);margin-top:4px}
+.src small{display:block;font-size:12px;color:var(--a-mute);font-weight:400}
+.src b{color:var(--pri)}
+.src .ar{margin-left:auto;color:var(--pri);flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tag.sim{background:#ececea;color:#3a403d;font-weight:600}
+.rbtns{flex:none;display:flex;flex-direction:column;gap:6px;align-items:stretch}.rbtns .why{min-height:44px;font-size:14px;font-weight:600}
+.why{border:0;background:var(--pri-soft);color:var(--pri);border-radius:999px;padding:6px 10px;min-height:36px;font-size:13px;cursor:pointer;flex:none}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--acc-soft);color:#5b3a05;margin-left:4px;font-weight:600}
+.tag.chg{background:#e6effb;color:#1c3f72}
+.note{border-left:4px solid var(--acc);background:var(--acc-soft);padding:12px;border-radius:12px;margin:0 0 12px;font-size:14px}
+.note.info{border-color:var(--pri);background:var(--pri-soft)}
+.note b{display:block;margin-bottom:4px}
+.x{float:right;border:0;background:none;min-width:44px;min-height:44px;margin:-10px -8px 0 0;cursor:pointer;font-size:18px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.meta span{background:var(--card);border:1px solid var(--a-line);border-radius:999px;padding:4px 10px;font-size:13px}
+.whyp{background:var(--pri-soft);border-radius:16px;padding:14px;margin:12px 0}
+.whyp h3{margin:0 0 8px}
+.whyp p{margin:0 0 10px;font-size:15px}
+.whyp a,.card a,.nos a,.note a{color:var(--pri);font-weight:600}
+.nos{background:#f1f1ee;border-radius:16px;padding:14px;margin:12px 0}
+ol,ul{padding-left:20px}
+.shop h4{margin:12px 0 4px;font-size:14px}
+.shop ul{margin:0;font-size:15px}
+.sheetwrap{position:absolute;inset:0;background:#0007;display:flex;align-items:flex-end;z-index:5}
+.sheet{background:var(--a-bg);width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:80%;overflow:auto}
+.opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--a-line);border-radius:14px;background:var(--card);padding:12px;min-height:56px;margin:0 0 8px;cursor:pointer;font-size:15px}
+.opt small{display:block;color:var(--a-mute)}
+.opt[aria-disabled=true]{background:#f0f0ee;color:#6b706d;cursor:not-allowed}
+.opt .lock{flex:none}
+.chgcard li{margin:0 0 10px}
+.chgcard button{border:0;background:none;color:var(--pri);font-weight:600;cursor:pointer;min-height:32px;padding:0}
+.stop{text-align:center;padding-top:20px}
+.stop .ico{font-size:44px;line-height:1}
+.call{display:block;text-align:center;text-decoration:none}
+.toast{background:#17201d;color:#fff;border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.toast span{flex:1}
+.toast button{flex:none;border:0;background:none;color:#9fe3c5;font-weight:700;font-size:15px;min-height:44px;min-width:44px;padding:0 8px;cursor:pointer;border-radius:10px}
+.opt.keep{border-style:dashed}
+.toast.inline{margin:0 0 8px}
+.opt .oi{flex:none;width:36px;height:36px;border-radius:10px;background:var(--pri-soft);color:var(--pri);display:grid;place-items:center}
+.opt .oi svg{width:20px;height:20px}
+.opt.main .oi{background:var(--pri);color:#fff}
+.qlist{margin:4px 0 0}
+.q{display:flex;gap:12px;align-items:flex-start;padding:10px 0;min-height:44px;border-bottom:1px solid var(--a-line);font-size:15px;line-height:1.35;cursor:pointer}
+.q input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--pri);cursor:pointer}
+.q small{display:block;color:var(--a-mute);font-size:12px;margin-top:2px}
+.q input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.addq{margin:12px 0 0}
+.addq .row{display:flex;gap:8px}
+.addq .row input{flex:1;min-width:0}
+.addq .row .btn{width:auto;margin:0;min-height:44px;padding:0 16px;flex:none}
+.sheet h2:focus{outline:none}
+.baract.wide{white-space:nowrap;padding:0 6px}
+.ios .baract.wide svg{display:none}
+.ios .bar:has(.baract.wide) .bl,.ios .bar:has(.baract.wide) .br{flex-basis:108px}
+/* Tab bar sits at the very bottom; the safety line sits just above it */
+.tabbar{order:2;position:relative}
+.phone:has(.tabbar:not([hidden])) .appfoot{order:1;padding:5px 10px;background:var(--a-bg)}
+.phone:has(.tabbar:not([hidden])) .appfoot::after{display:none}
+.phone:has(.tabbar:not([hidden])) .tabbar{border-top:0}
+.ios .tabbar{padding-bottom:22px}
+.ios .tabbar::after{content:"";position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:130px;height:5px;border-radius:3px;background:#111}
+.android .tabbar{padding-bottom:16px}
+.android .tabbar::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:100px;height:4px;border-radius:2px;background:#555}
+.sheetwrap{z-index:5}#sheet{order:3}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.grid5 .chip span{width:100%;justify-content:center;padding:8px 0}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--a-mute);margin-top:4px}
+.actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 12px}
+.actions button{border:1px solid var(--a-line);background:var(--card);border-radius:12px;min-height:44px;cursor:pointer;font-size:14px;padding:8px}
+.excard{display:block;width:100%;text-align:left;border:1px solid var(--pri);background:var(--pri-soft);color:var(--a-ink);border-radius:16px;padding:12px 14px;margin:0 0 12px;cursor:pointer;font-size:15px}
+.excard b{color:var(--pri)}
+.tag.rep{background:#ececea;color:#2d3330}
+.linkbtn{border:0;background:none;color:var(--pri);font-weight:600;cursor:pointer;min-height:44px;padding:0;text-decoration:underline}
+#printout{display:none}
+@media print{body>*:not(#printout){display:none!important}#printout{display:block!important;color:#000;background:#fff;font:12pt/1.4 system-ui,sans-serif}#printout h2{font-size:14pt;margin:12px 0 4px}}
+
+@media (max-width:560px){
+ .studio{display:none;position:fixed;inset:0 0 auto 0;z-index:20;background:var(--panel);box-shadow:0 4px 20px #0003;padding:12px}
+ body.fac .studio{display:flex}
+ .more{display:block}
+ .stage{padding:0}
+ .phone,.phone.android{width:100%;height:100vh;height:100dvh;border:0;border-radius:0;box-shadow:none}
+ .status{display:none}
+ .ios .appfoot::after,.android .appfoot::after,.ios .tabbar::after,.android .tabbar::after{display:none}
+ .ios .tabbar,.android .tabbar{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+ .phone:has(.tabbar:not([hidden])) .appfoot{padding-bottom:5px}
+ .ios .appfoot,.android .appfoot{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+}
+@media (min-width:561px){body.fac .studio{display:none}body.fac{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="studio" id="studio">
+ <div>
+  <h1>MetaboFit research prototype</h1>
+  <p>MVP journey: set up, get a week, read why, swap, exclude foods, edit your profile, save the week, prepare your check-up. The check-in is a research option. All AI responses are pre-written. All people and data are fictional.</p>
+ </div>
+ <div class="ctrls" role="group" aria-label="Facilitator controls">
+  <div class="seg" role="group" aria-label="Device preview">
+   <button id="d-ios" aria-pressed="true">iPhone</button><button id="d-and" aria-pressed="false">Android</button>
+  </div>
+  <label class="ctrl">Plan: <select id="f-prof"><option value="auto">Auto (from cuisine)</option><option value="aylin">Aylin – PCOS</option><option value="markus">Markus – prediabetes + fatty liver</option></select></label>
+  <button class="ctrl" id="f-cmp" aria-pressed="false">Comparison mode (plain plan)</button>
+  <button class="ctrl" id="f-err" aria-pressed="false">Fail next generation</button>
+  <button class="ctrl" id="f-ci" aria-pressed="false">Research: show check-in</button>
+  <button class="ctrl" id="f-skip">Skip to plan</button>
+  <button class="ctrl" id="f-reset">Reset</button>
+ </div>
+ <p class="hint">Facilitator only. Press Shift+F to hide or show these controls before a participant takes over.</p>
+</header>
+<button class="more" id="more" aria-label="Show facilitator controls">⋯</button>
+<main class="stage">
+ <div class="phone ios" id="phone">
+  <div class="status" aria-hidden="true"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="badge">Prototype – AI responses are simulated</div>
+  <div class="bar top" id="bar"></div>
+  <div class="screen" id="screen" aria-live="polite"></div>
+  <nav class="tabbar" id="tabbar" aria-label="Main" hidden></nav>
+  <div class="appfoot">Not medical advice. In an emergency call 112.</div>
+  <div id="sheet"></div>
+ </div>
+</main>
+<div id="printout"></div>
+<script>
+{
+const SRC={
+ dge:{n:'DGE Ernährungskreis 2024',u:'https://www.dge.de/fileadmin/dok/gesunde-ernaehrung/ernaehrungsempfehlung/kreis/Infoblatt-DGE-Ernaehrungskreis-2024.pdf'},
+ pcos:{n:'International PCOS Guideline 2023',u:'https://pubmed.ncbi.nlm.nih.gov/37580314/'},
+ masld:{n:'JAMA review on fatty liver (MASLD), 2025',u:'https://pubmed.ncbi.nlm.nih.gov/41212550/'},
+ levo:{n:'Wiesner et al. 2021, systematic review',u:'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8002057/'}
+};
+const WHY={
+ legumes:{s:'dge',g:'Healthy eating should be mostly plant-based, including legumes such as lentils, beans and chickpeas.',r:p=>`Legumes fill you up for little money. This fits your €${p.budget} weekly budget, and it's a dish from ${p.cuisine} cooking you already know.`},
+ grain:{s:'dge',g:'Choose whole-grain cereal products over refined ones.',r:p=>`Whole grains like ${p.grain} are an easy swap inside ${p.cuisine} meals you already eat.`},
+ veg:{s:'dge',g:'Vegetables and fruit should make up a large part of what you eat every day.',r:p=>`A vegetable-based dish keeps the meal filling and fits your ${p.cook}-minute cooking time.`},
+ pcos:{s:'pcos',g:'A healthy lifestyle is central to PCOS care. No specific diet is recommended over others; choose an approach you can keep up.',r:()=>`There is no single "PCOS diet". This meal uses food you already like, so it's easier to keep going.`},
+ masld:{s:'masld',g:'For fatty liver, the first step is usually a healthier diet, more movement and avoiding alcohol. Even about 5% weight loss can help the liver.',r:p=>`This plan doesn't count calories. It focuses on everyday ${p.cuisine} meals you'll keep eating, and there's no alcohol in it.`},
+ movePcos:{s:'pcos',g:'Physical activity is part of lifestyle care for PCOS.',r:()=>`Walking avoids running, which you said hurts your knee, and builds a regular habit.`},
+ strength:{s:'pcos',g:'Physical activity is part of lifestyle care for PCOS.',r:()=>`Bodyweight exercises without jumping are gentle on your knee and need no equipment.`},
+ moveMasld:{s:'masld',g:'Exercise is part of first-line care for fatty liver, alongside changes to what you eat.',r:()=>`Short, regular activity suits your current activity level and is easy to start.`},
+ rest:{s:null,r:()=>`A rest day helps you keep going without overdoing it.`},
+ none:{s:null,r:()=>`This is a general idea for a light snack or meal. You can swap it.`}
+};
+const M=(n,min,c,ing,w,st)=>({n,min,c,ing,w,st});
+const V=(n,w)=>({n,w,move:true});
+const AY={
+ key:'aylin',who:'Aylin, 29 · PCOS · Turkish home cooking',cuisine:'Turkish',budget:60,cook:30,grain:'bulgur or wholegrain bread',nut:true,shopTotal:'€52–58',
+ week:[
+  {breakfast:M('Menemen (eggs, tomato, pepper) + wholegrain bread',15,1.4,'eggs, tomatoes, green pepper, onion, olive oil, wholegrain bread','grain',['Soften onion and pepper in olive oil.','Add chopped tomatoes and cook 5 min.','Stir in the eggs until just set. Serve with bread.']),
+   lunch:M('Mercimek çorbası (red lentil soup) + shepherd salad',25,1.2,'red lentils, onion, carrot, cumin, lemon; tomato, cucumber, parsley','legumes',['Fry onion and carrot, add lentils and water.','Simmer 20 min, blend, season with cumin.','Serve with lemon and the salad. Cook a double portion for Tuesday.']),
+   dinner:M('Zeytinyağlı taze fasulye (green beans in olive oil) + bulgur pilavı + yoghurt',30,2.1,'green beans, tomatoes, onion, olive oil, bulgur, yoghurt','veg'),
+   snack:M('Apple + a few pumpkin seeds',2,0.6,'apple, pumpkin seeds','none'),move:V('25-min brisk walk','movePcos')},
+  {breakfast:M('Yoghurt with oats and berries',5,1.1,'yoghurt, oats, frozen berries','grain'),
+   lunch:M('Leftover lentil soup + wholegrain bread',5,0.8,'lentil soup from Monday, wholegrain bread','legumes'),
+   dinner:M('Nohutlu ıspanak (spinach with chickpeas) + rice',25,1.6,'spinach, chickpeas (tin), onion, tomato paste, rice','legumes'),
+   snack:M('Cucumber + ayran',2,0.7,'cucumber, ayran','none'),move:V('20-min bodyweight strength (no jumping)','strength')},
+  {breakfast:M('Wholegrain bread, white cheese, tomato, cucumber, olives',10,1.5,'wholegrain bread, white cheese, tomato, cucumber, olives','grain'),
+   lunch:M('Kısır (bulgur salad) with chickpeas',20,1.3,'fine bulgur, chickpeas, tomato, parsley, mint, lemon, olive oil','grain'),
+   dinner:M('Mercimek köftesi (lentil-bulgur patties) + green salad + yoghurt dip',30,1.7,'red lentils, fine bulgur, onion, spring onions, parsley, lettuce, yoghurt','legumes',['Cook lentils, stir in bulgur off the heat and let it swell.','Add fried onion, herbs and spices, then shape patties.','Serve on lettuce with a yoghurt dip.']),
+   snack:M('Orange',1,0.4,'orange','none'),move:V('25-min brisk walk','movePcos')},
+  {breakfast:M('Menemen + wholegrain bread',15,1.4,'eggs, tomatoes, green pepper, wholegrain bread','grain'),
+   lunch:M('Leftover kısır',5,0.9,'kısır from Wednesday','grain'),
+   dinner:M('Imam bayıldı-style baked aubergine + bulgur',30,2.2,'aubergine, tomatoes, onion, garlic, olive oil, bulgur','veg'),
+   snack:M('Ayran + carrot sticks',2,0.7,'ayran, carrots','none'),move:V('Gentle stretching, 10 min','rest')},
+  {breakfast:M('Yoghurt with oats and berries',5,1.1,'yoghurt, oats, frozen berries','grain'),
+   lunch:M('Red lentil and vegetable soup',25,1.1,'red lentils, carrot, courgette, onion','legumes'),
+   dinner:M('Kuru fasulye (white bean stew) + rice + pickles',30,1.4,'white beans (tin), tomato, onion, pepper paste, rice, pickles','legumes'),
+   snack:M('Apple',1,0.4,'apple','none'),move:V('20-min bodyweight strength (no jumping)','strength')},
+  {breakfast:M('Family breakfast: eggs, cheese, olives, tomatoes, wholegrain bread',20,2.0,'eggs, white cheese, olives, tomatoes, cucumber, wholegrain bread','grain'),
+   lunch:M('Grilled chicken + çoban salata + bulgur',30,2.8,'chicken thighs, tomato, cucumber, onion, parsley, bulgur','pcos'),
+   dinner:M('Vegetable güveç (oven stew) + yoghurt',30,2.0,'aubergine, courgette, peppers, tomatoes, potatoes, yoghurt','veg'),
+   snack:M('Seasonal fruit',1,0.6,'seasonal fruit','none'),move:V('40-min walk with family','movePcos')},
+  {breakfast:M('Wholegrain bread + cheese + egg (instead of simit)',10,1.2,'wholegrain bread, white cheese, egg','grain'),
+   lunch:M('Leftover güveç',5,1.0,'güveç from Saturday','veg'),
+   dinner:M('Oven-baked fish + salad + potatoes',30,3.2,'white fish fillet, potatoes, lettuce, lemon','none'),
+   snack:M('Yoghurt',1,0.5,'yoghurt','none'),move:V('Rest day','rest')}
+ ],
+ swaps:{
+  breakfast:[M('Yoghurt with oats and berries',5,1.1,'yoghurt, oats, berries','grain'),M('Menemen + wholegrain bread',15,1.4,'eggs, tomatoes, pepper, bread','grain'),{n:'Granola with hazelnuts',block:'contains nuts (your allergy)'}],
+  lunch:[M('Lentil salad with parsley and lemon',15,1.2,'cooked lentils, parsley, tomato, lemon','legumes'),M('Kısır (bulgur salad) with chickpeas',20,1.3,'bulgur, chickpeas, herbs','grain'),{n:'Muhammara wrap',block:'contains walnuts (your allergy)'}],
+  dinner:[M('Nohutlu bulgur pilavı + cacık',15,1.3,'bulgur, chickpeas, yoghurt, cucumber','legumes'),M('Vegetable menemen + salad',15,1.5,'eggs, peppers, tomatoes, salad','veg'),{n:'Walnut-stuffed peppers',block:'contains nuts (your allergy)'}],
+  snack:[M('Apple',1,0.4,'apple','none'),M('Ayran + cucumber',2,0.7,'ayran, cucumber','none'),{n:'Handful of walnuts',block:'contains nuts (your allergy)'}]
+ },
+ shop:[['Vegetables & fruit','tomatoes, peppers, green beans, spinach, aubergine, courgette, cucumbers, onions, carrots, lemons, apples, oranges, frozen berries'],['Grains & legumes','red lentils, bulgur (fine and coarse), rice, oats, wholegrain bread, chickpeas (tins), white beans (tins)'],['Dairy & eggs','eggs, yoghurt, ayran, white cheese'],['Weekend','chicken thighs, white fish fillet'],['Cupboard','olive oil, olives, pumpkin seeds, tomato and pepper paste, cumin, mint']],
+ time:{3:{dinner:M('Quick red lentil soup',15,1.0,'red lentils, onion, cumin, lemon','legumes')},4:{dinner:M('Quick white-bean salad with tomato and parsley',10,1.2,'white beans (tin), tomato, parsley, onion, lemon','legumes')},6:{lunch:M('Batch-cook: big pot of mercimek çorbası (covers 3 meals next week)',40,2.4,'red lentils, onion, carrot, cumin','legumes')}},
+ walk:{5:{move:V('2 × 12-min walks (after lunch and after dinner)','movePcos')}},
+ cost:{5:{lunch:M('Chickpea and vegetable bulgur + çoban salata',25,1.3,'bulgur, chickpeas, peppers, tomato, cucumber','legumes')}}
+};
+const MK={
+ key:'markus',who:'Markus, 47 · prediabetes + fatty liver · German cooking',cuisine:'German',budget:70,cook:30,grain:'oats or wholegrain bread',nut:false,shopTotal:'€58–66',
+ week:[
+  {breakfast:M('Haferflocken with berries and quark',5,1.2,'oats, quark, frozen berries','grain'),lunch:M('Linseneintopf (lentil stew)',30,1.5,'brown lentils, carrot, potato, leek, onion','legumes',['Fry onion and leek, add lentils, diced carrot and potato.','Cover with stock and simmer 25 min.','Season with a little vinegar. Cook double for Tuesday.']),dinner:M('Vollkornbrot with quark, cucumber and radish',10,1.6,'wholegrain bread, quark, cucumber, radish, chives','grain'),snack:M('Apple',1,0.4,'apple','none'),move:V('25-min brisk walk','moveMasld')},
+  {breakfast:M('Wholegrain roll + egg',10,1.1,'wholegrain roll, egg','grain'),lunch:M('Leftover Linseneintopf',5,0.8,'Linseneintopf from Monday','legumes'),dinner:M('Ofengemüse (oven vegetables) with chicken breast',30,3.0,'chicken breast, peppers, courgette, carrots, onion, olive oil','veg'),snack:M('Carrot sticks + quark dip',3,0.7,'carrots, quark, herbs','none'),move:V('25-min brisk walk','moveMasld')},
+  {breakfast:M('Haferflocken with berries and quark',5,1.2,'oats, quark, frozen berries','grain'),lunch:M('Wholegrain pasta with tomato-vegetable sauce',25,1.4,'wholegrain pasta, tomatoes, courgette, onion','grain'),dinner:M('Bohnensuppe (bean and vegetable soup)',30,1.5,'white beans (tin), carrots, celery, potato, onion','legumes'),snack:M('Pear',1,0.5,'pear','none'),move:V('20-min strength at home (chair squats, wall push-ups)','moveMasld')},
+  {breakfast:M('Vollkornbrot with cream cheese and tomato',5,1.2,'wholegrain bread, cream cheese, tomato','grain'),lunch:M('Leftover Bohnensuppe',5,0.9,'Bohnensuppe from Wednesday','legumes'),dinner:M('Fish fillet with potatoes and spinach',25,3.4,'white fish fillet, potatoes, spinach','none'),snack:M('Yoghurt',1,0.5,'yoghurt','none'),move:V('Rest day','rest')},
+  {breakfast:M('Quark with berries and oats',5,1.2,'quark, berries, oats','grain'),lunch:M('Kartoffel-Gemüse-Pfanne with egg',25,1.6,'potatoes, peppers, onion, egg','veg'),dinner:M('Lentil salad with feta',20,1.8,'cooked lentils, feta, cucumber, tomato, parsley','legumes'),snack:M('Apple',1,0.4,'apple','none'),move:V('30-min brisk walk','moveMasld')},
+  {breakfast:M('Wholegrain roll, egg and tomato',10,1.3,'wholegrain roll, egg, tomato','grain'),lunch:M('Gemüse-Eintopf (vegetable stew)',30,1.7,'cabbage, carrots, potatoes, beans, leek','masld'),dinner:M('Wholegrain wrap with chicken and vegetables',20,2.6,'wholegrain wraps, chicken, lettuce, peppers, yoghurt','grain'),snack:M('Grapes',1,0.6,'grapes','none'),move:V('45-min walk or bike ride','moveMasld')},
+  {breakfast:M('Haferflocken with berries and quark',5,1.2,'oats, quark, berries','grain'),lunch:M('Leftover Gemüse-Eintopf',5,0.9,'Eintopf from Saturday','masld'),dinner:M('Ofenkartoffel with herb quark and salad',30,1.5,'potatoes, quark, herbs, lettuce','veg'),snack:M('Yoghurt',1,0.5,'yoghurt','none'),move:V('Rest day','rest')}
+ ],
+ swaps:{
+  breakfast:[M('Quark with berries and oats',5,1.2,'quark, berries, oats','grain'),M('Wholegrain roll + egg',10,1.1,'wholegrain roll, egg','grain')],
+  lunch:[M('Wholegrain pasta salad with vegetables',15,1.4,'wholegrain pasta, peppers, cucumber, herbs','grain'),M('Linseneintopf (lentil stew)',30,1.5,'lentils, carrot, potato, leek','legumes')],
+  dinner:[M('Vegetable omelette + Vollkornbrot',15,1.5,'eggs, peppers, spinach, wholegrain bread','veg'),M('Lentil salad with feta',20,1.8,'lentils, feta, cucumber','legumes')],
+  snack:[M('Apple',1,0.4,'apple','none'),M('Carrot sticks + quark dip',3,0.7,'carrots, quark','none')]
+ },
+ shop:[['Vegetables & fruit','carrots, leek, onions, potatoes, peppers, courgette, spinach, cabbage, cucumber, radish, tomatoes, lettuce, apples, pears, grapes, frozen berries'],['Grains & legumes','oats, wholegrain bread and rolls, wholegrain pasta, wholegrain wraps, brown lentils, white beans (tins)'],['Dairy & eggs','quark, yoghurt, eggs, feta, cream cheese'],['Fish & meat','chicken breast, white fish fillet'],['Cupboard','olive oil, stock, vinegar, herbs']],
+ time:{3:{dinner:M('Quick lentil salad',15,1.4,'cooked lentils (jar), tomato, parsley, vinegar','legumes')},4:{dinner:M('Wholegrain wrap with leftover oven vegetables',10,1.6,'wholegrain wraps, leftover vegetables, quark','grain')},6:{lunch:M('Batch-cook: big pot of Linseneintopf (covers 3 meals next week)',40,2.8,'lentils, carrots, potatoes, leek','legumes')}},
+ walk:{4:{move:V('2 × 12-min walks (after lunch and after dinner)','moveMasld')}},
+ cost:{3:{dinner:M('Bean and potato pan with spinach',25,1.5,'white beans (tin), potatoes, spinach, onion','legumes')}}
+};
+const PLANS={aylin:AY,markus:MK};
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const TODAY=0; // prototype assumption: the plan starts today (Monday)
+const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={
+ swap:svg('<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>'),
+ week:svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+ cart:svg('<path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/>'),
+ doc:svg('<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>'),
+ user:svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
+ share:svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+ save:svg('<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>'),
+ walk:svg('<circle cx="13" cy="4" r="2"/><path d="m9 21 3-7 3 3v4"/><path d="M7 12l3-4 4 1 3 3"/>'),
+ book:svg('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>')
+};
+// Eating-concern screen: wording adapted from the SCOFF questionnaire (2+ "yes" = refer). Final wording to be reviewed with our clinician.
+const SCR=['Do you make yourself sick because you feel uncomfortably full?','Do you worry that you have lost control over how much you eat?','Have you lost a lot of weight in the last 3 months, for example more than 6 kg?','Do you see yourself as too big when others say you are too thin?','Would you say food controls your life?'];
+// Recipe steps for every meal (meals without st in the plan data get them here).
+const STEPS={
+ 'Zeytinyağlı taze fasulye (green beans in olive oil) + bulgur pilavı + yoghurt':['Soften onion in olive oil, add green beans and chopped tomatoes.','Cover and cook on low heat for 20 min until soft.','Meanwhile cook bulgur in twice its volume of water for 12 min. Serve with yoghurt.'],
+ 'Yoghurt with oats and berries':['Spoon yoghurt into a bowl.','Top with oats and a handful of berries (frozen is fine, let them thaw a little).'],
+ 'Nohutlu ıspanak (spinach with chickpeas) + rice':['Start the rice.','Fry onion, stir in tomato paste, add drained chickpeas and a splash of water.','Add the spinach, cover for 5 min until wilted. Serve with the rice.'],
+ 'Wholegrain bread, white cheese, tomato, cucumber, olives':['Slice tomato and cucumber.','Put everything on a plate and enjoy with the bread.'],
+ 'Kısır (bulgur salad) with chickpeas':['Pour hot water over fine bulgur, cover for 10 min.','Stir in tomato paste, lemon juice and olive oil.','Add chickpeas, chopped tomato, parsley and mint.'],
+ 'Menemen + wholegrain bread':['Soften onion and pepper in olive oil.','Add chopped tomatoes and cook 5 min.','Stir in the eggs until just set. Serve with bread.'],
+ 'Imam bayıldı-style baked aubergine + bulgur':['Halve the aubergines, brush with oil and bake at 200 °C for 15 min.','Fry onion, garlic and tomatoes, spoon onto the aubergines and bake 10 min more.','Cook bulgur meanwhile and serve together.'],
+ 'Red lentil and vegetable soup':['Fry onion, add diced carrot and courgette.','Add lentils and water, simmer 20 min.','Blend roughly and season.'],
+ 'Kuru fasulye (white bean stew) + rice + pickles':['Start the rice.','Fry onion and pepper, stir in pepper paste and tomato.','Add drained beans and a cup of water, simmer 15 min. Serve with rice and pickles.'],
+ 'Family breakfast: eggs, cheese, olives, tomatoes, wholegrain bread':['Boil or fry the eggs.','Slice tomatoes and cucumber, put out cheese, olives and bread.'],
+ 'Grilled chicken + çoban salata + bulgur':['Cook bulgur for 12 min.','Grill or pan-fry the chicken thighs, about 6 min per side.','Chop tomato, cucumber, onion and parsley, dress with lemon and oil.'],
+ 'Vegetable güveç (oven stew) + yoghurt':['Cut the vegetables into chunks and put them in an oven dish.','Add chopped tomatoes, olive oil and a little water.','Bake at 200 °C for 25–30 min. Serve with yoghurt.'],
+ 'Wholegrain bread + cheese + egg (instead of simit)':['Boil an egg for 8 min.','Serve with bread and white cheese.'],
+ 'Oven-baked fish + salad + potatoes':['Bake sliced potatoes at 200 °C for 15 min.','Add the fish with lemon and bake 12 min more.','Serve with a simple salad.'],
+ 'Lentil salad with parsley and lemon':['Mix cooked lentils with chopped tomato and parsley.','Dress with lemon and olive oil.'],
+ 'Nohutlu bulgur pilavı + cacık':['Fry onion, add bulgur, chickpeas and twice the water, cook 12 min.','Mix yoghurt with grated cucumber and a little mint for the cacık.'],
+ 'Vegetable menemen + salad':['Soften peppers and onion, add tomatoes.','Stir in eggs until just set. Serve with salad.'],
+ 'Quick red lentil soup':['Fry onion with cumin, add lentils and water.','Simmer 12 min, blend, finish with lemon.'],
+ 'Quick white-bean salad with tomato and parsley':['Drain the beans.','Mix with chopped tomato, onion and parsley, dress with lemon and oil.'],
+ 'Batch-cook: big pot of mercimek çorbası (covers 3 meals next week)':['Cook a triple portion of lentil soup.','Let it cool, then keep in portions in the fridge (3 days) or freezer.'],
+ 'Chickpea and vegetable bulgur + çoban salata':['Fry peppers, add bulgur, chickpeas and water, cook 12 min.','Serve with chopped tomato-cucumber salad.'],
+ 'Haferflocken with berries and quark':['Stir quark with a little milk or water.','Top with oats and berries.'],
+ 'Quark with berries and oats':['Stir quark with a little milk or water.','Top with oats and berries.'],
+ 'Vollkornbrot with quark, cucumber and radish':['Mix quark with chopped chives.','Spread on bread and top with sliced cucumber and radish.'],
+ 'Wholegrain roll + egg':['Boil an egg for 8 min.','Serve with the roll.'],
+ 'Wholegrain roll, egg and tomato':['Boil an egg for 8 min.','Serve with the roll and sliced tomato.'],
+ 'Ofengemüse (oven vegetables) with chicken breast':['Cut vegetables and chicken into pieces, toss with olive oil.','Roast at 200 °C for 25 min, turning once.'],
+ 'Wholegrain pasta with tomato-vegetable sauce':['Cook the pasta.','Fry onion and courgette, add tomatoes and simmer 10 min. Mix with the pasta.'],
+ 'Bohnensuppe (bean and vegetable soup)':['Fry onion, add diced carrot, celery and potato.','Add stock and beans, simmer 20 min.'],
+ 'Vollkornbrot with cream cheese and tomato':['Spread cream cheese on the bread.','Top with sliced tomato.'],
+ 'Fish fillet with potatoes and spinach':['Boil potatoes for 15 min.','Pan-fry the fish 3–4 min per side.','Wilt the spinach in the pan for 2 min.'],
+ 'Kartoffel-Gemüse-Pfanne with egg':['Fry diced potatoes for 12 min.','Add peppers and onion for 5 min, then crack in an egg and cover until set.'],
+ 'Lentil salad with feta':['Mix cooked lentils with cucumber, tomato and parsley.','Crumble feta on top, dress with oil and vinegar.'],
+ 'Gemüse-Eintopf (vegetable stew)':['Fry leek, add chopped cabbage, carrots and potatoes.','Add stock and beans, simmer 25 min.'],
+ 'Wholegrain wrap with chicken and vegetables':['Pan-fry chicken strips for 6–8 min.','Fill wraps with chicken, lettuce, peppers and a spoon of yoghurt.'],
+ 'Ofenkartoffel with herb quark and salad':['Bake halved potatoes at 200 °C for 30 min.','Mix quark with herbs and serve with salad.'],
+ 'Wholegrain pasta salad with vegetables':['Cook and cool the pasta.','Mix with chopped peppers, cucumber, herbs and a little dressing.'],
+ 'Vegetable omelette + Vollkornbrot':['Soften peppers and spinach in a pan.','Pour in beaten eggs and cook until set. Serve with bread.'],
+ 'Linseneintopf (lentil stew)':['Fry onion and leek, add lentils, carrot and potato.','Cover with stock and simmer 25 min.'],
+ 'Quick lentil salad':['Drain the lentils.','Mix with tomato, parsley and a little vinegar.'],
+ 'Wholegrain wrap with leftover oven vegetables':['Warm the leftover vegetables.','Fill the wraps and add a spoon of quark.'],
+ 'Batch-cook: big pot of Linseneintopf (covers 3 meals next week)':['Cook a triple portion of Linseneintopf.','Cool and keep in portions in the fridge (3 days) or freezer.'],
+ 'Bean and potato pan with spinach':['Fry diced potatoes and onion for 12 min.','Add beans and spinach and heat through.']
+};
+const stepsFor=m=>m.st||STEPS[m.n]||(/^Leftover/.test(m.n)?['Reheat gently until hot all the way through (salads can be eaten cold).','Add fresh bread or a quick salad if you like.']:m.min<=3?['No cooking needed. Wash or slice, and enjoy.']:null);
+const SLOTS=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner'],['snack','Snack'],['move','Movement']];
+const CONDS=['PCOS','Hypothyroidism','Fatty liver (MASLD)','Type 2 diabetes / Prediabetes','Obesity'];
+const OBST=[['time','No time to cook'],['dislike',"Didn't like it"],['cost','Too expensive'],['social','Ate with family or friends'],['unwell','Felt unwell'],['other','Other']];
+const STOPS={
+ preg:{t:'Not designed for pregnancy',b:"MetaboFit isn't designed for pregnancy or breastfeeding, because nutrition needs change a lot. Please talk to your doctor or midwife about what's right for you."},
+ age:{t:'MetaboFit is for adults',b:'Please talk to your doctor about support for young people.'},
+ eat:{t:'Thank you for answering honestly',b:"Some of your answers suggest a structured meal plan might not be the right first step. Many people find it helpful to talk to their doctor or a specialist first. Support for eating concerns is available in Germany, for example through the BZgA (Federal Centre for Health Education)."},
+ flag:{t:"Please don't wait",b:'These symptoms need a doctor. Call 112 in an emergency, or contact your doctor today. Your plan is paused.'}
+};
+const EXP={
+ 'PCOS':{s:'pcos',pts:['A healthy lifestyle is the first step in PCOS care, alongside any treatment from your doctor.','No single "PCOS diet" is recommended over others. The best plan is one you can keep up.','Regular movement helps, whatever your body size.']},
+ 'Fatty liver (MASLD)':{s:'masld',pts:['The first step is usually healthier everyday eating, more movement and avoiding alcohol.','Small, steady changes you can keep matter more than a strict diet.','Movement helps the liver alongside food changes.']},
+ 'Hypothyroidism':{s:null},'Type 2 diabetes / Prediabetes':{s:null},'Obesity':{s:null}
+};
+const SWAPMSG='Swapped. Your shopping list was updated.';
+const fresh=()=>({screen:'welcome',gate:{},med:'',prof:{conds:[],allergies:[],dis:''},errs:{},day:0,view:'plan',cur:null,swapped:{},adapt:null,ci:{meals:{},obst:[]},date:'',dateErr:'',medOff:false,basic:false,stop:null,toast:'',toastAt:null,loadStep:0,editing:false,qOff:{},myQ:[]});
+const swapToast=()=>S.toastAt&&(S.toast===SWAPMSG||S.toast.startsWith('Back to '));
+// Questions for the doctor: three general ones, one from the profile (injury), plus the user's own
+const QS=()=>{const q=[['q1','Which values will be checked, and why?'],['q2',"Here's what I changed in eating and movement. Does it fit my treatment?"],['q3','When should the next check be?']];
+ if(S.prof.inj)q.push(['inj',`About my ${S.prof.inj}: which kinds of movement are OK for me?`]);S.myQ.forEach((t,i)=>q.push(['my'+i,t]));return q};
+const askQ=()=>QS().filter(([k])=>!S.qOff[k]).map(x=>x[1]);
+const longDate=v=>new Date(v+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+const shareText=k=>{const pl=P();
+ if(k==='shop')return 'Shopping list for this week (MetaboFit)\n\n'+pl.shop.map(([g,i])=>g+':\n'+i.split(', ').map(x=>'- '+x).join('\n')).join('\n\n');
+ if(k==='qs')return 'Questions for my doctor'+(S.date?' ('+longDate(S.date)+')':'')+'\n\n'+askQ().map((t,i)=>(i+1)+'. '+t).join('\n');
+ return 'My MetaboFit week\n\n'+DAYN.map((x,d)=>x+'\n'+SLOTS.map(([s,l])=>l+': '+meal(d,s).n).join('\n')).join('\n\n')+'\n\nSimulated prototype plan. Not medical advice.'};
+const qsHTML=()=>`<h1>Questions for my doctor</h1>${S.date?`<p>${esc(longDate(S.date))}</p>`:''}<ol>${askQ().map(t=>`<li>${esc(t)}</li>`).join('')}</ol><p><b>Not medical advice.</b> In an emergency call 112.</p>`;
+let S=fresh();
+const F={device:'ios',prof:'auto',cmp:false,fail:false,checkin:false};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=()=>PLANS[F.prof!=='auto'?F.prof:(S.prof.cuisine==='German'?'markus':'aylin')];
+const plain=()=>F.cmp||S.basic;
+const medFlag=()=>/levo|thyrox|thyro/i.test(S.med);
+const disl=()=>(S.prof.dis||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+const hit=m=>{if(!m||m.move)return null;const t=((m.n||'')+' '+(m.ing||'')).toLowerCase();return disl().find(x=>t.includes(x))||null};
+const meal=(d,slot)=>{const k=d+'.'+slot;if(S.swapped[k])return S.swapped[k];const a=S.adapt&&S.adapt.over[k];const m=a||P().week[d][slot];const h=hit(m);if(!h)return m;
+ const alt=(P().swaps[slot]||[]).find(o=>!o.block&&!hit(o));return alt?{...alt,rep:h}:m};
+const condName=()=>(S.prof.conds[0]||'your condition').replace(' (MASLD)','').replace('Type 2 diabetes / Prediabetes','prediabetes');
+const dl=(text,name,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
+// Hosted in the claude.ai artifact viewer: print, Web Share and plain downloads are blocked there.
+const HOSTED=!!(window.claude&&typeof window.claude.use==='function');let DLS=null;
+if(HOSTED){try{window.claude.use('downloads').then(d=>{DLS=d;if(S.screen==='plan')render(false)},()=>{})}catch(e){}}
+const canFile=()=>!HOSTED||!!DLS;
+const fileOut=(text,name,type,ok)=>(HOSTED?(DLS?DLS.save({filename:name,data:text}):Promise.reject({code:'unavailable'})):(dl(text,name,type),Promise.resolve()))
+ .then(()=>{S.toast=ok},e=>{S.toast=e&&e.code==='declined'?'Nothing was saved.':'Saving a file isn\'t available in this view.'}).then(()=>render(false));
+const weekHTML=()=>{const pl=P();return `<h1>My MetaboFit week</h1><p>${esc(pl.who)} (fictional) · Simulated prototype plan</p>`+DAYS.map((x,d)=>`<h2>${x}</h2><ul>${SLOTS.map(([s,l])=>`<li><b>${l}:</b> ${esc(meal(d,s).n)}</li>`).join('')}</ul>`).join('')+`<h2>Sources</h2><ul>${Object.values(SRC).map(s=>`<li>${esc(s.n)}: ${esc(s.u)}</li>`).join('')}</ul><p><b>Not medical advice.</b> Your doctor stays in charge. In an emergency call 112.</p>`};
+const changed=(d,slot)=>!!(S.adapt&&S.adapt.over[d+'.'+slot]);
+const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const yn=(name,label)=>`<div class="yn"><p id="l-${name}">${label}</p><div class="chips" role="radiogroup" aria-labelledby="l-${name}">${['yes','no'].map(v=>`<label class="chip"><input type="radio" name="${name}" value="${v}" ${S.gate[name]===v?'checked':''}><span>${v==='yes'?'Yes':'No'}</span></label>`).join('')}</div></div>`;
+const err=k=>S.errs[k]?`<p class="err" id="e-${k}">${esc(S.errs[k])}</p>`:'';
+const chips=(name,list,sel,type='checkbox')=>`<div class="chips">${list.map(v=>`<label class="chip"><input type="${type}" name="${name}" value="${esc(v)}" ${sel.includes(v)?'checked':''}><span>${esc(v)}</span></label>`).join('')}</div>`;
+const sel=(id,opts,v)=>`<select id="${id}">${['',...opts].map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${o?esc(o):'Choose…'}</option>`).join('')}</select>`;
+
+function bar(title,back,right=''){
+ const ios=F.device==='ios';
+ $('bar').className='bar'+(back?'':' top');
+ $('bar').innerHTML=`<span class="bl">${back?`<button class="back" data-a="${back}" aria-label="Back">${ios?'‹ Back':'←'}</button>`:''}</span><h2>${esc(title)}</h2><span class="br">${right}</span>`;
+}
+
+const V_={
+welcome(){bar('MetaboFit');return `<h1 tabindex="-1">Your week, made for your diagnosis</h1>
+<p class="lead">MetaboFit turns "change your diet and exercise" into a weekly plan that fits your condition, your kitchen and your time, and explains why.</p>
+<div class="card two"><div><h4>What it does</h4><ul><li>Weekly meal and movement plan</li>${F.checkin?'<li>Adapts to your check-ins</li>':'<li>Swap meals, skip foods you dislike</li>'}<li>Explains why, with sources</li></ul></div>
+<div><h4>What it doesn't do</h4><ul><li>Diagnose</li><li>Change medication</li><li>Interpret lab values</li><li>Replace your doctor</li></ul></div></div>
+<p class="lead">Lifestyle support, not medical advice. Your doctor stays in charge.</p>
+<button class="btn" data-a="toGate">Start setup</button>`},
+
+gate(){bar('Before we start',S.editing?'toProfile':'toWelcome');return `<h1 tabindex="-1">A few safety questions</h1>
+<p class="lead">These decide whether MetaboFit is right for you. Your answers are not saved.</p>
+<form id="gform" novalidate>
+<h3 class="sec">About you</h3>
+<div class="qcard">${yn('preg','Are you pregnant or breastfeeding?')}${err('preg')}
+${yn('adult','Are you 18 or older?')}${err('adult')}
+${yn('meds','Do you take medication for your condition?')}${err('meds')}
+${S.gate.meds==='yes'?`<div class="field" style="margin:4px 0 12px"><label class="lbl" for="med">Which medication? <span class="sub">Only used to show safety notes</span></label><input id="med" value="${esc(S.med)}" autocomplete="off"></div>`:''}</div>
+<h3 class="sec">About eating</h3>
+<p class="sub" style="margin:0 0 10px">These help us notice when a meal plan might not be the right first step for you. There are no wrong answers.</p>
+<div class="qcard">${SCR.map((q,i)=>yn('q'+(i+1),q)).join('')}</div>${err('scr')}
+<button class="btn" type="submit">Continue</button></form>`},
+
+profile(){const ed=S.editing;bar(ed?'Edit profile':'Your profile',ed?'toPlan':'toGate');const p=S.prof;return `<h1 tabindex="-1">${ed?'Change what you need':'About you'}</h1>
+<p class="lead">${ed?'We rebuild your week with your changes and check it against your safety rules again.':'We use this to build your week. Fields marked optional can stay empty.'}</p>
+${ed?`<p style="margin:-6px 0 14px">Your health situation changed (pregnancy, medication)? <button class="linkbtn" data-a="toGate">Change safety answers</button></p>`:''}
+<form id="pform" novalidate>
+<h3 class="sec">Your health</h3>
+<fieldset><legend>Your diagnosis <span class="sub">(choose all that apply)</span></legend>${chips('conds',CONDS,p.conds)}${err('conds')}</fieldset>
+<h3 class="sec">Your food</h3>
+<div class="field"><label class="lbl" for="cuisine">Home cuisine</label>${sel('cuisine',['Turkish','Indian','German','Other'],p.cuisine)}${err('cuisine')}</div>
+<div class="field"><label class="lbl" for="diet">How you eat</label>${sel('diet',['No restriction','Vegetarian','Vegan','Halal','Vegetarian on weekdays'],p.diet)}${err('diet')}</div>
+<fieldset><legend>Allergies</legend>${chips('allergies',['Nuts','Gluten','Lactose','Egg','Other'],p.allergies)}</fieldset>
+<div class="field"><label class="lbl" for="dis">Foods you never want to see <span class="sub">optional</span></label><input id="dis" value="${esc(p.dis||'')}" placeholder="e.g. aubergine, fish" autocomplete="off" aria-describedby="dis-h"><p class="hintline" id="dis-h">We quietly replace any meal that contains them. Separate with commas.</p></div>
+<h3 class="sec">Your everyday</h3>
+<div class="row2"><div class="field"><label class="lbl" for="budget">Food budget per week (€)</label><input id="budget" inputmode="numeric" value="${esc(p.budget||'')}">${err('budget')}</div>
+<div class="field"><label class="lbl" for="time">Cooking time per meal</label>${sel('time',['15 min','30 min','45 min'],p.time)}${err('time')}</div></div>
+<div class="field"><label class="lbl" for="act">Activity level</label>${sel('act',['Low','Medium','High'],p.act)}</div>
+<div class="field"><label class="lbl" for="inj">Injuries or pain <span class="sub">optional</span></label><input id="inj" value="${esc(p.inj||'')}" placeholder="e.g. knee pain when running"></div>
+<details class="body"${p.h||p.w?' open':''}><summary>Optional: portion sizes</summary><div class="in"><p class="sub" style="margin:0 0 10px">What it changes: we use height and weight only to size your portions. Leave it empty and you get standard portions. We never show your weight back to you or set weight or calorie targets.</p>
+<div class="row2"><div class="field"><label class="lbl" for="h">Height (cm)</label><input id="h" inputmode="numeric" value="${esc(p.h||'')}"></div>
+<div class="field"><label class="lbl" for="w">Weight (kg)</label><input id="w" inputmode="numeric" value="${esc(p.w||'')}"></div></div></div></details>
+<button class="btn" type="submit">${ed?'Update my week':'Build my week'}</button></form>`},
+
+loading(){bar('MetaboFit');const L=['Building your week…','Checking allergies and safety rules…','Adding sources…'];return `<h1 tabindex="-1">One moment</h1><div class="load" role="status">${L.map((t,i)=>`<p class="${i<S.loadStep?'done':i===S.loadStep?'now':''}">${t}</p>`).join('')}</div>`},
+
+error(){bar('MetaboFit');return `<div class="stop"><div class="ico" aria-hidden="true">⚠</div><h1 tabindex="-1">We couldn't build your plan right now.</h1>
+<p class="lead">This sometimes happens. Nothing you entered was lost.</p></div>
+<button class="btn" data-a="retry">Try again</button><button class="btn ghost" data-a="basic">Use a basic plan for my condition</button>`},
+
+stop(){const s=STOPS[S.stop];bar('MetaboFit');return `<div class="stop"><div class="ico" aria-hidden="true">${S.stop==='flag'?'🚑':'ⓘ'}</div><h1 tabindex="-1">${s.t}</h1><p>${s.b}</p></div>
+${S.stop==='flag'?`<a class="btn warn call" href="tel:112">Call 112</a><p class="sub" style="text-align:center">Emergency number: 112</p>`:''}
+<button class="btn ghost" data-a="${S.stop==='flag'?'toCheckin':'toGate'}">Back</button>`},
+
+plan(){const pl=P(),d=S.day;bar(S.view==='shop'?'Shopping list':S.view==='checkup'?'Check-up':'Your week',null,`<button class="baract wide" data-a="save">${IC.share}<span>Save or share</span></button>`);
+ const notes=[];
+ const tst=`<div class="toast${swapToast()?' inline':''}" role="status"><span>${esc(S.toast)}</span>${S.undo&&S.toast===SWAPMSG?'<button data-a="undo">Undo</button>':''}</div>`;
+ if(S.toast&&!(swapToast()&&S.view==='plan'))notes.push(tst);
+ if(S.basic)notes.push(`<div class="note info"><b>Basic plan</b>A standard plan for your condition, without personal explanations.</div>`);
+ if(medFlag()&&!S.medOff)notes.push(`<div class="note"><button class="x" data-a="medOff" aria-label="Dismiss">×</button><b>About your medication</b>You mentioned levothyroxine. Food, coffee, calcium and iron can affect how it's absorbed. <strong>Keep taking it exactly as your doctor or pharmacist told you.</strong> If you're unsure how this plan's breakfast timing fits, ask them. <a href="${SRC.levo.u}" target="_blank" rel="noopener">Source: ${SRC.levo.n}</a></div>`);
+ if(S.adapt&&!plain())notes.push(`<div class="note info"><b>Your plan was updated after your check-in</b><button class="why" data-a="toAdapted">See what changed</button></div>`);
+ if(S.view==='shop')return notes.join('')+`<h1 tabindex="-1">This week's shopping</h1><p class="lead">Grouped by aisle. Estimated total ${pl.shopTotal} (simulated).</p><div class="card shop">${pl.shop.map(([g,i],k)=>`<h4${k?'':' style="margin-top:0"'}>${g}</h4><ul>${i.split(', ').map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</div>`;
+ if(S.view==='checkup')return notes.join('')+`<h1 tabindex="-1">Your next check-up</h1><p class="lead">Questions for your doctor, and the date once you have one.</p>${reminder()}`;
+ const tabs=`<div class="tabs" role="tablist" aria-label="Days">${DAYS.map((x,i)=>`<button role="tab" aria-selected="${i===d}" data-a="day" data-i="${i}" class="${S.adapt&&SLOTS.some(s=>changed(i,s[0]))?'chg':''}" aria-label="${DAYN[i]}${i===TODAY?', today':''}">${x}${i===TODAY?'<small>Today</small>':''}</button>`).join('')}</div>`;
+ const tags=(m,s)=>{const t=(changed(d,s)?'<span class="tag chg">✎ Changed</span>':'')+(S.swapped[d+'.'+s]?'<span class="tag">Swapped</span>':'')+(m.rep?`<span class="tag rep">Replaced: you don't eat ${esc(m.rep)}</span>`:'');return t?`<span style="display:block;margin:4px 0 0 -4px">${t}</span>`:''};
+ const rows=SLOTS.filter(z=>z[0]!=='move').map(([s,l])=>{const m=meal(d,s);return `<div class="item"><button class="n" data-a="open" data-s="${s}"><span class="k">${l} · ${m.min} min</span><span class="t">${esc(m.n)}</span>${tags(m,s)}</button><div class="rbtns">${plain()?'':`<button class="why" data-a="open" data-s="${s}" data-w="1" aria-label="Why this? ${esc(m.n)}">Why this?</button>`}<button class="swapb" data-a="swapRow" data-s="${s}" aria-label="Swap ${l.toLowerCase()}: ${esc(m.n)}">${IC.swap}<span>Swap</span></button></div></div>`+(S.toast&&swapToast()&&S.toastAt===d+'.'+s?tst:'')}).join('');
+ const mv=meal(d,'move');
+ const move=`<button class="card movecard" data-a="open" data-s="move"><span class="ic">${IC.walk}</span><span><span class="k sub">Movement</span><span class="t">${esc(mv.n)}</span>${tags(mv,'move')}</span><span class="chev" aria-hidden="true">›</span></button>`;
+ const cost=['breakfast','lunch','dinner','snack'].reduce((a,s)=>a+meal(d,s).c,0);
+ const head=`<div class="dayhead"><div>${d===TODAY?'<span class="eyebrow">Today</span>':''}<h1 tabindex="-1">${DAYN[d]}</h1></div><p class="daysum">about €${cost.toFixed(2)}<br>for the day</p></div>`;
+ const ci=F.checkin&&d===2&&!S.adapt?`<button class="btn" data-a="toCheckin">Day 3 check-in</button>`:'';
+ const ex=plain()?'':`<button class="lnk" data-a="toExplain"><span class="ic">${IC.book}</span><span>What ${esc(condName())} means for your food<small>A short, sourced introduction</small></span><span class="chev" aria-hidden="true">›</span></button>`;
+ return notes.join('')+tabs+head+`<div class="card meals">${rows}</div>${move}${ci}${ex}`},
+
+explainer(){bar('About your diagnosis','toPlan');const cs=S.prof.conds.length?S.prof.conds:['PCOS'];
+ return `<h1 tabindex="-1">What your diagnosis means for food and movement</h1><p class="lead">Short and general. Your doctor knows your full picture.</p>`+cs.map(c=>{const e=EXP[c]||{s:null};
+  return e.s?`<div class="whyp"><h3>${esc(c)} <span class="tag sim">Simulated explanation</span></h3><ul style="margin:0 0 10px">${e.pts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="sub" style="margin:0 0 4px">Paraphrased from:</p>${srcCard(e.s)}</div>`
+  :`<div class="nos"><h3 style="margin-top:0">${esc(c)} <span class="tag sim">Simulated explanation</span></h3><p><b>No source found.</b> This prototype has no checked official source for ${esc(c)} yet, so we don't make claims about it. General healthy-eating guidance still applies:</p>${srcCard('dge')}</div>`}).join('')+
+ `<p class="sub">No calorie or weight targets. If you want those, please talk to your doctor or a dietitian.</p><button class="btn" data-a="toPlan">Back to my week</button>`},
+
+meal(){const {d,s,w}=S.cur,m=meal(d,s),x=WHY[m.w];bar(m.move?'Movement':SLOTS.find(z=>z[0]===s)[1],'toPlan');
+ const p=P();let why='';
+ if(!plain()){why=x.s?`<div class="whyp" id="whyp" tabindex="-1"><h3>Why this? <span class="tag sim">Simulated explanation</span></h3><p><b>For you:</b> ${esc(x.r(p))}</p><p><b>What the guideline says:</b> ${esc(x.g)} <span class="sub">(paraphrased)</span></p>${srcCard(x.s)}</div>`
+  :`<div class="nos" id="whyp" tabindex="-1"><h3 style="margin-top:0">Why this? <span class="tag sim">Simulated explanation</span></h3><p><b>No source found.</b> We couldn't find an official source for this specific suggestion. ${esc(x.r(p))}</p></div>`}
+ const st=stepsFor(m);
+ const body=m.move?`<h1 tabindex="-1">${esc(m.n)}</h1>`:`<h1 tabindex="-1">${esc(m.n)}</h1><div class="meta"><span>${m.min} min</span><span>~€${m.c.toFixed(2)} per portion</span>${changed(d,s)?'<span>✎ Changed after check-in</span>':''}${plain()?'':'<button class="jump" data-a="toWhy">Why this? ↓</button>'}</div>
+<div class="card"><h3 style="margin-top:0">Ingredients</h3><p style="margin:0">${esc(m.ing)}</p>
+${st?`<h3>Steps</h3><ol style="margin:0">${st.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}</div>`;
+ return body+why+(m.move?'':`<div class="dock"><button class="btn" data-a="swap">${IC.swap.replace('<svg','<svg style="width:20px;height:20px;vertical-align:-4px;margin-right:6px"')}Swap this meal</button></div>`)},
+
+checkin(){bar('Wednesday check-in','toPlan');const c=S.ci,pl=P();
+ return `<h1 tabindex="-1">How did today go?</h1><p class="lead">No weighing, no counting. Just tell us what happened.</p>
+<form id="cform" novalidate>${['breakfast','lunch','dinner','snack'].map(s=>`<fieldset><legend>${SLOTS.find(z=>z[0]===s)[1]}: <span class="sub">${esc(meal(2,s).n)}</span></legend>${chips('m-'+s,['Followed','Partly','Skipped'],c.meals[s]?[c.meals[s]]:[],'radio')}</fieldset>`).join('')}${err('meals')}
+<fieldset><legend>Energy today</legend><div class="grid5">${chips('energy',['1','2','3','4','5'],c.energy?[c.energy]:[],'radio').replace(/^<div class="chips">|<\/div>$/g,'')}</div><div class="scale"><span>very low</span><span>very good</span></div></fieldset>
+<div class="field"><label class="lbl" for="steps">Steps today <span class="sub">optional</span></label><input id="steps" inputmode="numeric" value="${esc(c.steps||'')}"></div>
+<fieldset><legend>What got in the way? <span class="sub">optional</span></legend>${chips('obst',OBST.map(o=>o[1]),c.obst.map(k=>OBST.find(o=>o[0]===k)[1]))}</fieldset>
+<fieldset><legend>Did you have any of these today?</legend><p class="sub" style="margin:0 0 6px">Chest pain, fainting, severe dizziness, or a very high or very low blood sugar reading.</p>${chips('flag',['Yes','No'],c.flag?[c.flag]:[],'radio')}${err('flag')}</fieldset>
+<button class="btn" type="submit">Send check-in</button></form>`},
+
+thanks(){bar('Check-in sent','toPlan');return `<h1 tabindex="-1">Thanks for checking in.</h1><p class="lead">Your plan for the rest of the week stays the same.</p><button class="btn" data-a="toPlanThu">Back to my week</button>`},
+
+adapted(){bar('Rest of your week','toPlan');const a=S.adapt;
+ const list=a.items.map((it,i)=>`<li><b>${esc(it.t)}</b><br><button data-a="cwhy" data-i="${i}" aria-expanded="${!!it.open}">Why?</button>${it.open?`<p style="margin:4px 0 0">${esc(it.w)}</p>`:''}</li>`).join('');
+ const days=[3,4,5,6].map(d=>{const ch=SLOTS.filter(s=>changed(d,s[0]));return `<div class="item"><span class="k">${DAYS[d]}</span><span style="flex:1;font-size:15px">${ch.length?ch.map(s=>`${s[1]}: ${esc(meal(d,s[0]).n)} <span class="tag chg">✎ Changed</span>`).join('<br>'):'No changes'}</span></div>`}).join('');
+ return `<h1 tabindex="-1">What changed and why</h1><div class="card chgcard"><ul style="padding-left:18px;margin:0">${list}</ul></div><h3>Thursday to Sunday</h3><div class="card">${days}</div><button class="btn" data-a="toPlanThu">Back to my week</button>`}
+};
+
+function srcCard(k){return `<a class="src" href="${SRC[k].u}" target="_blank" rel="noopener"><span><small>Official source</small><b>${SRC[k].n}</b></span><span class="ar" aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a>`}
+function reminder(){
+ const q=QS().map(([k,t])=>`<label class="q"><input type="checkbox" data-q="${k}"${S.qOff[k]?'':' checked'}><span>${esc(t)}${k==='inj'?'<small>From your profile</small>':k.startsWith('my')?'<small>Your question</small>':''}</span></label>`).join('');
+ const qs=`<div class="card"><h3 style="margin-top:0">Questions for your doctor</h3><p class="sub" style="margin:0">Tick the ones you want to ask.${S.date?'':' No appointment needed yet.'}</p><div class="qlist">${q}</div>
+<div class="field addq"><label class="lbl" for="myq">Add your own question</label><div class="row"><input id="myq" maxlength="140" autocomplete="off" placeholder="e.g. Is cycling OK?"><button class="btn ghost" data-a="addQ">Add</button></div>${S.qErr?`<p class="err">${esc(S.qErr)}</p>`:''}</div>
+<p class="sub" style="margin:12px 0 4px">Why ask: lifestyle is part of your care, so your doctor will want to know what you changed.</p>${srcCard((EXP[S.prof.conds[0]]||{}).s||'dge')}</div>`;
+ if(!S.date)return qs+`<div class="card"><h3 style="margin-top:0">Your appointment <span class="sub">optional</span></h3><p class="sub" style="margin:0 0 8px">No appointment yet? That's fine. Add the date once you have one, then put it in your phone calendar together with your questions.</p>
+<div class="field" style="margin:0"><label class="lbl" for="tdate">Date of your appointment</label><input type="date" id="tdate">${S.dateErr?`<p class="err">${esc(S.dateErr)}</p>`:''}</div><button class="btn ghost" data-a="saveDate">Save date</button></div>`;
+ const wk=Math.max(0,Math.round((new Date(S.date+'T12:00:00')-new Date())/6048e5));
+ return `<div class="card"><p class="sub" style="margin:0">The date you entered</p><h3 style="margin:2px 0 8px">Blood test or doctor visit on ${longDate(S.date)} <span class="sub">(in about ${wk} week${wk===1?'':'s'})</span></h3><p style="margin:-4px 0 6px"><button class="linkbtn" data-a="clearDate">Change date</button></p>
+${canFile()?'<button class="btn" data-a="ics">Add to my phone calendar</button>':''}
+<p class="sub" style="margin:8px 0 0">Your phone asks you to confirm, then the date and the questions you ticked are in your calendar. MetaboFit doesn't keep a copy.</p></div>`+qs}
+
+// Scroll inside the app screen only, so the phone frame never shifts.
+function scrollIn(el,pos){const sc=$('screen'),r=el.getBoundingClientRect(),o=sc.getBoundingClientRect();const top=r.top-o.top+sc.scrollTop;sc.scrollTo({top:pos==='center'?top-(sc.clientHeight-r.height)/2:top-8,behavior:'instant'})}
+function render(focus=true){
+ const sc=$('screen');sc.innerHTML=V_[S.screen]();
+ const tb=$('tabbar');tb.hidden=S.screen!=='plan';
+ if(!tb.hidden)tb.innerHTML=[['plan','Week',IC.week],['shop','Shopping',IC.cart],['checkup','Check-up',IC.doc]].map(([v,l,i])=>`<button data-a="view" data-v="${v}"${S.view===v?' aria-current="page"':''}>${i}<span>${l}</span></button>`).join('')+`<button data-a="toEdit">${IC.user}<span>Profile</span></button>`;
+ if(focus){sc.scrollTop=0;const h=sc.querySelector('h1');if(h)h.focus({preventScroll:true})}
+}
+function go(s){S.screen=s;S.errs={};render()}
+
+function generate(){
+ S.screen='loading';S.loadStep=0;render();
+ const tick=()=>{S.loadStep++;if(S.loadStep<3){render(false);setTimeout(tick,700)}else{
+  if(F.fail){F.fail=false;syncF();go('error')}else{S.day=0;S.view='plan';go('plan')}}};
+ setTimeout(tick,700);
+}
+
+function readGate(){
+ const f=$('gform'),g={};['preg','adult','meds','q1','q2','q3','q4','q5'].forEach(n=>{const r=f.querySelector(`input[name=${n}]:checked`);if(r)g[n]=r.value});
+ S.gate=g;if($('med'))S.med=$('med').value;
+}
+function submitGate(){
+ readGate();const g=S.gate,e={};
+ ['preg','adult','meds'].forEach(n=>{if(!g[n])e[n]='Please answer this question.'});
+ if([1,2,3,4,5].some(i=>!g['q'+i]))e.scr='Please answer all five questions.';
+ S.errs=e;if(Object.keys(e).length){render(false);const f=$('screen').querySelector('.err');if(f)scrollIn(f,'center');return}
+ if(g.preg==='yes'){S.stop='preg';return go('stop')}
+ if(g.adult==='no'){S.stop='age';return go('stop')}
+ if([1,2,3,4,5].filter(i=>g['q'+i]==='yes').length>=2){S.stop='eat';return go('stop')}
+ if(g.meds!=='yes')S.med='';
+ go('profile');
+}
+function readProf(){
+ const f=$('pform'),p=S.prof;
+ p.conds=[...f.querySelectorAll('input[name=conds]:checked')].map(i=>i.value);
+ p.allergies=[...f.querySelectorAll('input[name=allergies]:checked')].map(i=>i.value);
+ ['h','w','act','inj','cuisine','diet','budget','time','dis'].forEach(k=>p[k]=$(k).value.trim());
+}
+function submitProf(){
+ readProf();const p=S.prof,e={};
+ if(!p.conds.length)e.conds='Choose at least one diagnosis.';
+ if(!p.cuisine)e.cuisine='Choose your home cuisine.';
+ if(!p.diet)e.diet='Choose how you eat.';
+ if(!/^\d+$/.test(p.budget))e.budget='Enter a weekly budget in euros, e.g. 60.';
+ if(!p.time)e.time='Choose a cooking time.';
+ S.errs=e;if(Object.keys(e).length){render(false);const f=$('screen').querySelector('.err');if(f)scrollIn(f,'center');return}
+ S.adapt=null;S.swapped={};S.basic=false;S.toast=S.editing?'Your week was rebuilt with your changes and checked again.':'';S.editing=false;generate();
+}
+function submitCheck(){
+ const f=$('cform'),c=S.ci;
+ ['breakfast','lunch','dinner','snack'].forEach(s=>{const r=f.querySelector(`input[name=m-${s}]:checked`);if(r)c.meals[s]=r.value});
+ const en=f.querySelector('input[name=energy]:checked');c.energy=en?en.value:'';
+ c.steps=$('steps').value.trim();
+ c.obst=[...f.querySelectorAll('input[name=obst]:checked')].map(i=>OBST.find(o=>o[1]===i.value)[0]);
+ const fl=f.querySelector('input[name=flag]:checked');c.flag=fl?fl.value:'';
+ const e={};if(!Object.keys(c.meals).length)e.meals='Tell us about at least one meal.';if(!c.flag)e.flag='Please answer this question.';
+ S.errs=e;if(Object.keys(e).length){render(false);const x=$('screen').querySelector('.err');if(x)scrollIn(x,'center');return}
+ if(c.flag==='Yes'){S.stop='flag';return go('stop')}
+ if(plain())return go('thanks');
+ adapt();go('adapted');
+}
+function adapt(){
+ const c=S.ci,pl=P(),over={},items=[];
+ const put=o=>{for(const d in o)for(const s in o[d])over[d+'.'+s]=o[d][s]};
+ const skipped=Object.values(c.meals).some(v=>v!=='Followed');
+ if(c.obst.includes('time')||c.meals.dinner==='Skipped'){put(pl.time);
+  items.push({t:`${DAYS[3]} and ${DAYS[4]} dinners → 15-minute versions`,w:'You said cooking time got in the way, so we cut dinner time in half.'});
+  items.push({t:'Sunday: batch-cook added (one big pot covers 3 meals next week)',w:'Cooking once saves weekday evenings.'})}
+ if(c.obst.includes('cost')){put(pl.cost);items.push({t:'The most expensive remaining meal was replaced with a cheaper one',w:'You said cost got in the way, so we swapped the priciest meal for a legume-based one.'})}
+ const steps=parseInt(c.steps,10);
+ if((c.energy&&+c.energy<=2)||(steps&&steps<5000)){put(pl.walk);items.push({t:'Next longer walk split into 2 × 12 minutes',w:'Low energy and few steps. Shorter walks are easier to start.'})}
+ if(c.obst.includes('dislike'))items.push({t:'Nothing else changed for taste',w:'Tap "Swap" next to any dish you don\'t like. We\'ll check the alternatives for you.'});
+ if(c.obst.includes('unwell'))items.push({t:'No changes because of feeling unwell',w:'If you feel unwell for several days, please talk to your doctor.'});
+ if(skipped)items.push({t:'Nothing was made stricter',w:'Skipping a meal is not a reason to eat less on other days.'});
+ if(!items.length)items.push({t:'No changes needed',w:'You followed your plan and felt good, so the rest of the week stays as it is.'});
+ S.adapt={over,items};
+}
+
+const A={
+ toWelcome:()=>go('welcome'),toGate:()=>go('gate'),toPlan:()=>{S.toast='';S.editing=false;go('plan')},
+ toProfile:()=>go('profile'),toEdit:()=>{S.editing=true;S.toast='';go('profile')},toExplain:()=>{S.toast='';go('explainer')},
+ save:()=>openSave(),
+ doPrint:b=>{$('printout').innerHTML=b.dataset.k==='qs'?qsHTML():weekHTML();closeSheet();try{window.print()}catch(e){}},
+ doDownload:()=>{closeSheet();fileOut(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>My MetaboFit week</title></head><body style="font-family:system-ui,sans-serif;max-width:640px;margin:2em auto">${weekHTML()}</body></html>`,'metabofit-week.html','text/html','Your week was downloaded.')},
+ ics:()=>{const d0=new Date(S.date+'T12:00:00'),d1=new Date(d0.getTime()+864e5),f=x=>x.getFullYear()+String(x.getMonth()+1).padStart(2,'0')+String(x.getDate()).padStart(2,'0');
+  fileOut(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MetaboFit prototype//EN','BEGIN:VEVENT','UID:'+Date.now()+'@metabofit.invalid','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART;VALUE=DATE:'+f(d0),'DTEND;VALUE=DATE:'+f(d1),'SUMMARY:Blood test / doctor visit','DESCRIPTION:Questions for my doctor:'+askQ().map((t,i)=>'\\n'+(i+1)+'. '+t.replace(/[\\;,]/g,m=>'\\'+m)).join(''),'END:VEVENT','END:VCALENDAR'].join('\r\n'),'checkup.ics','text/calendar','Sent to your calendar. Confirm it on your phone to add the date.')},
+ toPlanThu:()=>{S.day=3;S.view='plan';S.toast='';go('plan')},
+ toCheckin:()=>{S.ci={meals:{},obst:[]};go('checkin')},toAdapted:()=>go('adapted'),
+ retry:()=>generate(),basic:()=>{S.basic=true;S.day=0;go('plan')},
+ day:b=>{S.day=+b.dataset.i;if(!swapToast())S.toast='';render(false);const t=$('screen').querySelector('[data-a=day][aria-selected=true]');if(t)t.focus()},view:b=>{S.view=b.dataset.v;S.toast='';S.editing=false;go('plan')},
+ swapRow:b=>{S.cur={d:S.day,s:b.dataset.s};openSheet()},
+ toWhy:()=>{const w=$('whyp');if(w){scrollIn(w,'start');w.focus({preventScroll:true})}},
+ medOff:()=>{S.medOff=true;render(false)},
+ undo:()=>{const u=S.undo;if(!u)return;S.day=+u.k.split('.')[0];if(u.prev)S.swapped[u.k]=u.prev;else delete S.swapped[u.k];S.undo=null;const [d,s]=u.k.split('.');S.toast=`Back to ${meal(+d,s).n}.`;S.toastAt=u.k;render(false);const r=$('screen').querySelector('[data-a=swapRow][data-s="'+s+'"]');if(r)r.focus({preventScroll:true});const t=$('screen').querySelector('.toast.inline');if(t)scrollIn(t,'center')},
+ open:b=>{S.cur={d:S.day,s:b.dataset.s};S.toast='';go('meal');if(b.dataset.w){const w=$('whyp');if(w){scrollIn(w,'start');w.focus({preventScroll:true})}}},
+ swap:()=>openSheet(),
+ cwhy:b=>{const it=S.adapt.items[+b.dataset.i];it.open=!it.open;render(false)},
+ saveDate:()=>{const v=$('tdate').value;S.dateErr='';if(!v)S.dateErr='Choose a date.';else if(v<today())S.dateErr='This date is in the past. Choose a future date.';else S.date=v;render(false)},
+ clearDate:()=>{S.date='';render(false)},
+ addQ:()=>{const i=$('myq'),v=i.value.trim();S.qErr='';if(!v)S.qErr='Type your question first.';else S.myQ.push(v);render(false);$('myq').focus()},
+ doShare:async b=>{const k=b.dataset.k,text=shareText(k),title=k==='shop'?'Shopping list':k==='qs'?'Questions for my doctor':'My MetaboFit week';closeSheet();S.toastAt=null;
+  try{if(navigator.share&&!HOSTED){await navigator.share({title,text});S.toast='Shared. MetaboFit doesn\'t keep a copy.'}
+   else{await navigator.clipboard.writeText(text);S.toast='Copied as text. Paste it into WhatsApp or any message.'}}
+  catch(e){if(e&&e.name==='AbortError'){render(false);return}S.toast=HOSTED?'Copying isn\'t available in this view.':'Sharing isn\'t available here. Try Print or save as PDF.'}
+  render(false)}
+};
+
+function openSheet(){
+ const {d,s}=S.cur,pl=P(),curName=meal(d,s).n;
+ const opts=(pl.swaps[s]||[]).filter(o=>o.n!==curName);
+ const k=d+'.'+s,sw=S.swapped[k];let orig=null;if(sw){delete S.swapped[k];orig=meal(d,s);S.swapped[k]=sw}
+ $('sheet').innerHTML=`<div class="sheetwrap" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><h2 id="sh-t" tabindex="-1" style="margin:0 0 4px;font-size:18px">Swap ${esc(SLOTS.find(z=>z[0]===s)[1].toLowerCase())}</h2>
+<p class="sub" style="margin:0 0 12px">${pl.nut?'Alternatives were checked against your allergies and diet.':'All alternatives passed your safety checks.'}</p>
+${orig?`<button class="opt keep" data-a="keep"><span>Keep the original: ${esc(orig.n)}<small>What your plan suggested first</small></span></button>`:''}${opts.map((o,i)=>{const h=hit(o),bl=o.block||(h&&`contains ${h} (you said never show)`);return bl?`<div class="opt" aria-disabled="true"><span class="lock" aria-hidden="true">🔒</span><span><s>${esc(o.n)}</s><small>Not shown for you: ${esc(bl)}</small></span></div>`:`<button class="opt" data-a="pick" data-i="${(pl.swaps[s]).indexOf(o)}"><span>${esc(o.n)}<small>${o.min} min · ~€${o.c.toFixed(2)}</small></span></button>`}).join('')}
+<button class="btn ghost" data-a="closeSheet">Cancel</button></div></div>`;
+ $('sh-t').focus();
+}
+function openSave(){
+ const v=S.view,o=(a,k,t,sm,ic,main)=>(HOSTED&&a==='doPrint')||(a==='doDownload'&&!canFile())?'':`<button class="opt${main?' main':''}" data-a="${a}" data-k="${k}"><span class="oi" aria-hidden="true">${ic}</span><span>${t}<small>${sm}</small></span></button>`;
+ const head={plan:['Save or share your week','MetaboFit doesn\'t keep your plan. Send it to the people you cook with, or keep a copy.'],shop:['Share your shopping list','Send it to whoever does the shopping. It goes as plain text, grouped by aisle.'],checkup:['Share your doctor questions','The questions you ticked'+(S.date?', with your appointment date':'')+'. MetaboFit doesn\'t keep a copy.']}[v]||['Save or share your week',''];
+ const share=HOSTED?'Copies it as text to paste into WhatsApp or any app':'WhatsApp, Messages, email or any app on your phone';
+ const opts=v==='checkup'?o('doShare','qs','Share the questions',share,IC.share,1)+o('doPrint','qs','Print or save as PDF','To take on paper to your appointment',IC.save)
+  :v==='shop'?o('doShare','shop','Share the shopping list',share,IC.share,1)+o('doShare','week','Share the whole week','All 7 days as plain text',IC.share)+o('doPrint','week','Print or save as PDF','The whole week, with sources',IC.save)
+  :o('doShare','week','Share the week',share,IC.share,1)+o('doShare','shop','Share the shopping list','Plain text, grouped by aisle',IC.share)+o('doPrint','week','Print or save as PDF','The whole week, with sources',IC.save)+o('doDownload','week','Download a copy (.html)','Opens in any web browser, also offline',IC.save);
+ $('sheet').innerHTML=`<div class="sheetwrap" data-a="closeSheet"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sv-t"><h2 id="sv-t" tabindex="-1" style="margin:0 0 4px;font-size:18px">${head[0]}</h2>
+<p class="sub" style="margin:0 0 12px">${head[1]}</p>${opts}<button class="btn ghost" data-a="closeSheet">Cancel</button></div></div>`;
+ $('sv-t').focus();
+}
+function closeSheet(){$('sheet').innerHTML=''}
+
+$('phone').addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a;
+ if(a==='closeSheet'){if(e.target===b||b.tagName==='BUTTON'){closeSheet();const s=(S.cur&&$('screen').querySelector(`[data-a=swapRow][data-s="${S.cur.s}"]`))||$('phone').querySelector('[data-a=swap],[data-a=save]');if(s)s.focus()}return}
+ if(a==='pick'||a==='keep'){const {d,s}=S.cur,k=d+'.'+s;S.undo={k,prev:S.swapped[k]};if(a==='keep')delete S.swapped[k];else S.swapped[k]=P().swaps[s][+b.dataset.i];closeSheet();S.toast=a==='keep'?`Back to ${meal(d,s).n}.`:SWAPMSG;S.toastAt=k;if(a==='keep')S.undo=null;go('plan');const u=$('screen').querySelector('[data-a=swapRow][data-s="'+s+'"]');if(u)u.focus({preventScroll:true});const t=$('screen').querySelector('.toast.inline');if(t)scrollIn(t,'center');return}
+ if(a==='toGate'&&S.screen==='welcome'){S.gate={};}
+ if(A[a])A[a](b);
+});
+$('phone').addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;if(id==='gform')submitGate();if(id==='pform')submitProf();if(id==='cform')submitCheck()});
+$('phone').addEventListener('change',e=>{if(e.target.dataset.q){S.qOff[e.target.dataset.q]=!e.target.checked;return}if(S.screen==='gate'&&e.target.name==='meds'){readGate();render(false)}});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&e.target.id==='myq'){e.preventDefault();A.addQ();return}
+ if(e.key==='Escape'&&$('sheet').innerHTML){closeSheet();return}
+ if(e.shiftKey&&(e.key==='F'||e.key==='f')&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){document.body.classList.toggle('fac');e.preventDefault()}
+});
+$('more').addEventListener('click',()=>document.body.classList.toggle('fac'));
+
+function syncF(){
+ $('d-ios').setAttribute('aria-pressed',F.device==='ios');$('d-and').setAttribute('aria-pressed',F.device==='android');
+ $('phone').className='phone '+F.device;$('f-cmp').setAttribute('aria-pressed',F.cmp);$('f-err').setAttribute('aria-pressed',F.fail);$('f-ci').setAttribute('aria-pressed',F.checkin);$('f-prof').value=F.prof;
+ $('phone').querySelector('.status').innerHTML=F.device==='ios'?'<span>9:41</span><span>●●● ▮</span>':'<span>12:30</span><span>▾ ▴ ▮</span>';
+}
+$('d-ios').onclick=()=>{F.device='ios';syncF();render(false)};
+$('d-and').onclick=()=>{F.device='android';syncF();render(false)};
+$('f-prof').onchange=e=>{F.prof=e.target.value;S.swapped={};S.adapt=null;render(false)};
+$('f-cmp').onclick=()=>{F.cmp=!F.cmp;syncF();render(false)};
+$('f-err').onclick=()=>{F.fail=!F.fail;syncF()};
+$('f-reset').onclick=()=>{S=fresh();closeSheet();render()};
+$('f-ci').onclick=()=>{F.checkin=!F.checkin;syncF();render(false)};
+function skip(){const k=F.prof==='markus'?'markus':'aylin';
+ S=fresh();S.gate={preg:'no',adult:'yes',meds:'no',q1:'no',q2:'no',q3:'no',q4:'no',q5:'no'};
+ S.prof=k==='markus'?{conds:['Type 2 diabetes / Prediabetes','Fatty liver (MASLD)'],allergies:[],act:'Low',cuisine:'German',diet:'No restriction',budget:'70',time:'30 min',dis:''}:{conds:['PCOS'],allergies:['Nuts'],act:'Low',inj:'knee pain when running',cuisine:'Turkish',diet:'Vegetarian on weekdays',budget:'60',time:'30 min',dis:''};
+ closeSheet()}
+$('f-skip').onclick=()=>{skip();go('plan')};
+// Facilitator/agent deep link: #shot=<view>&prof=aylin|markus&dev=ios|android&dis=aubergine&checkin=1&stop=preg|age|eat|flag&date=set (check-up with a date)&swapped=1 (plan right after a snack swap)
+function shot(){const h=new URLSearchParams(location.hash.slice(1)),v=h.get('shot');if(!v)return false;
+ if(h.get('prof'))F.prof=h.get('prof');if(h.get('dev'))F.device=h.get('dev');if(h.get('checkin'))F.checkin=true;syncF();
+ skip();if(h.get('dis'))S.prof.dis=h.get('dis');
+ const fut=()=>{const t=new Date(Date.now()+21*864e5);while(t.getDay()%6===0||(t.getMonth()===0&&t.getDate()===1))t.setDate(t.getDate()+1);return t.toISOString().slice(0,10)};
+ const T={welcome:()=>{S=fresh();go('welcome')},gate:()=>{S.gate={};go('gate')},profile:()=>go('profile'),edit:()=>{S.editing=true;go('profile')},
+  loading:()=>{S.screen='loading';S.loadStep=1;render()},error:()=>go('error'),stop:()=>{S.stop=h.get('stop')||'eat';go('stop')},
+  plan:()=>{go('plan');if(h.get('swapped')){S.cur={d:0,s:'snack'};openSheet();const p=$('sheet').querySelector('[data-a=pick]');if(p)p.click()}},shop:()=>{S.view='shop';go('plan')},checkup:()=>{S.date=h.get('date')==='set'?fut():'';S.view='checkup';go('plan')},
+  meal:()=>{S.cur={d:0,s:'lunch'};go('meal')},why:()=>{S.cur={d:0,s:'lunch'};go('meal');const w=$('whyp');if(w)scrollIn(w,'start')},
+  swap:()=>{S.cur={d:0,s:'dinner'};go('meal');openSheet()},save:()=>{go('plan');openSave()},explainer:()=>go('explainer'),
+  checkin:()=>{F.checkin=true;syncF();S.day=2;go('checkin')},
+  adapted:()=>{F.checkin=true;syncF();S.ci={meals:{dinner:'Skipped'},obst:['time'],energy:'2',flag:'No'};adapt();go('adapted')}};
+ (T[v]||T.plan)();return true}
+syncF();if(!shot())render();
+}
+</script>
+</body>
+</html>
